@@ -1,0 +1,16 @@
+{
+  "session_id": "pricing_followup_2026_05_13",
+  "title": "Pricing Follow-up — Customer Feedback",
+  "messages": [
+    {"speaker": "Alice", "text": "Quick sync on the pricing rollout. We launched the tiers last week."},
+    {"speaker": "Bob", "text": "A few customers asked why the Pro tier is exactly $99."},
+    {"speaker": "Carol", "text": "Hey MeetMind, what did we decide about pricing in the last sprint planning?"},
+    {"speaker": "Alice", "text": "Right. And what about the Starter tier price?"},
+    {"speaker": "Bob", "text": "I think the bigger issue is the gap between Pro and Enterprise — there's nothing in between."},
+    {"speaker": "Carol", "text": "Should we add a Team tier at $299?"},
+    {"speaker": "Alice", "text": "Let's not commit yet. Bob, can you survey 10 prospects this week and bring data?"},
+    {"speaker": "Bob", "text": "Yes, I'll have results by Monday."},
+    {"speaker": "Alice", "text": "Decision: hold off on a Team tier until we have prospect data."},
+    {"speaker": "Carol", "text": "Sounds good."}
+  ]
+}

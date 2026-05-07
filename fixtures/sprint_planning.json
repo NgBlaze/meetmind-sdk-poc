@@ -1,0 +1,24 @@
+{
+  "session_id": "sprint_planning_2026_05_06",
+  "title": "Sprint Planning — Q3 Pricing & Onboarding",
+  "messages": [
+    {"speaker": "Alice", "text": "Morning everyone, let's get started with sprint planning."},
+    {"speaker": "Bob", "text": "Hey Alice, ready when you are."},
+    {"speaker": "Carol", "text": "Coffee in hand, let's go."},
+    {"speaker": "Alice", "text": "First topic: pricing for the Q3 launch. We've been going back and forth on tiers."},
+    {"speaker": "Bob", "text": "Right. I think we should go with three tiers: Starter at $29, Pro at $99, Enterprise custom."},
+    {"speaker": "Carol", "text": "Agreed. The $29 entry point matches what we saw in the survey data."},
+    {"speaker": "Alice", "text": "Okay, let's lock that in. Decision: three tiers — Starter $29, Pro $99, Enterprise custom."},
+    {"speaker": "Bob", "text": "Carol, can you own writing up the pricing page copy by Friday?"},
+    {"speaker": "Carol", "text": "Yes, I'll have a draft by Friday EOD."},
+    {"speaker": "Alice", "text": "Hey MeetMind, summarize what we've decided so far."},
+    {"speaker": "Alice", "text": "Next up: onboarding flow. We need a 5-minute time-to-value."},
+    {"speaker": "Bob", "text": "I'll prototype the new onboarding by next Wednesday."},
+    {"speaker": "Carol", "text": "Should we A/B test it against the current flow?"},
+    {"speaker": "Alice", "text": "Yes — Bob, include an A/B test harness in the prototype."},
+    {"speaker": "Bob", "text": "Will do."},
+    {"speaker": "Alice", "text": "Anything else? ... Anyone? ..."},
+    {"speaker": "Carol", "text": "Nothing from me."},
+    {"speaker": "Alice", "text": "Great, thanks team."}
+  ]
+}
