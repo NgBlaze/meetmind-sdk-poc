@@ -16,7 +16,7 @@ class _LLMOut(BaseModel):
     respond: bool
     score: float = Field(ge=0.0, le=1.0)
     reason: str
-    mode: RelevanceMode
+    mode: RelevanceMode = "reactive"
 
 
 class RelevanceEngine:
@@ -32,6 +32,17 @@ class RelevanceEngine:
         self.log = get_logger("meetmind.relevance")
 
     def decide(self, msg: Message, mode: RelevanceMode = "reactive") -> RelevanceDecision:
+        # demo mode bypasses LLM entirely — always respond
+        if self.settings.demo_mode:
+            self.log.info("demo mode — auto-responding")
+            return RelevanceDecision(
+                respond=True,
+                score=1.0,
+                reason="demo_mode",
+                mode=mode,
+                message_id=msg.id,
+            )
+
         # wake mode bypasses LLM entirely — user explicitly invoked the agent
         if mode == "wake":
             return RelevanceDecision(

@@ -33,6 +33,22 @@ def main() -> int:
     p_export.add_argument("--session-id", required=True)
     p_export.add_argument("--format", choices=["md", "json"], default="md")
 
+    p_lk = sub.add_parser("livekit", help="join a LiveKit room as MeetMind agent")
+    p_lk.add_argument("room", help="LiveKit room name to join")
+    p_lk.add_argument("--identity", default="meetmind-agent", help="bot participant identity")
+    p_lk.add_argument("--no-tts", action="store_true", help="disable TTS output to room")
+
+    p_rc = sub.add_parser("recall", help="send a Recall.ai bot to a meeting")
+    p_rc.add_argument("meeting_url", help="meeting URL (Google Meet, Zoom, Teams)")
+    p_rc.add_argument("--bot-name", default="MeetMind", help="display name for the bot")
+    p_rc.add_argument("--no-tts", action="store_true", help="disable TTS output")
+    p_rc.add_argument("--poll", action="store_true", help="poll for transcripts instead of webhooks (no ngrok needed)")
+
+    p_vx = sub.add_parser("vexa", help="send a Vexa bot to a meeting")
+    p_vx.add_argument("meeting_url", help="meeting URL (Google Meet, Zoom, Teams)")
+    p_vx.add_argument("--bot-name", default="MeetMind", help="display name for the bot")
+    p_vx.add_argument("--no-tts", action="store_true", help="disable TTS output")
+
     args = parser.parse_args()
 
     if args.cmd == "devices":
@@ -63,6 +79,18 @@ def main() -> int:
     if args.cmd == "export":
         from cli.export import run as export_run
         return export_run(args.session_id, fmt=args.format)
+
+    if args.cmd == "livekit":
+        from cli.livekit import run as livekit_run
+        return livekit_run(args.room, identity=args.identity, no_tts=args.no_tts)
+
+    if args.cmd == "recall":
+        from cli.recall import run as recall_run
+        return recall_run(args.meeting_url, bot_name=args.bot_name, no_tts=args.no_tts, poll=args.poll)
+
+    if args.cmd == "vexa":
+        from cli.vexa import run as vexa_run
+        return vexa_run(args.meeting_url, bot_name=args.bot_name, no_tts=args.no_tts)
 
     return 1
 

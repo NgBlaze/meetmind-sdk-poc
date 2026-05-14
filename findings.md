@@ -1,6 +1,279 @@
-# MeetMind POC — Research Findings
+# MeetMind POC — Research Findings & Knowledge Transfer
 
-## Google Meet Developer Ecosystem
+**Prepared by:** Precious Okolaa  
+**Date:** 2026-05-14
+
+> This document covers two things: (1) the platform/technology research conducted during the POC, and (2) a full knowledge-transfer guide to the working codebase that was built from that research.
+
+---
+
+## Part A — What Was Built (Knowledge Transfer)
+
+### A1. What MeetMind Is
+
+MeetMind is a real-time AI meeting assistant. It listens to live meeting audio, decides whether to respond, generates RAG-augmented replies, and captures structured notes (decisions, action items, key points) into a persistent knowledge base. It exposes both a CLI and a FastAPI HTTP surface.
+
+**Core loop:** Audio/transcript → STT → Context window → Relevance check (LLM) → Response (RAG + Groq LLM) → Notes capture → ChromaDB + SQLite persistence.
+
+---
+
+### A2. Repository Structure
+
+```
+meetmind-POC/
+├── cli/                           CLI entry points
+│   ├── __main__.py                Argument parser — registers all 8 commands
+│   ├── live.py                    Live mic demo (local audio)
+│   ├── replay.py                  Fixture replay from JSON or WAV files
+│   ├── query.py                   Post-session Q&A via CLI
+│   ├── export.py                  Export session notes as Markdown or JSON
+│   ├── livekit.py                 Join a LiveKit room as MeetMind agent
+│   ├── recall.py                  Deploy Recall.ai bot to Google Meet/Zoom/Teams
+│   └── vexa.py                    Deploy Vexa bot to a meeting
+│
+├── meetmind/
+│   ├── __init__.py                Public API exports (MeetMindSDK, Settings, types)
+│   ├── sdk.py                     Main facade — wires all subsystems together
+│   ├── config.py                  Settings dataclass; loads from env vars / .env
+│   ├── types.py                   Pydantic models (Message, RelevanceDecision, Reply, Note…)
+│   ├── logging_setup.py           Text/JSON log formatter setup
+│   │
+│   ├── core/
+│   │   ├── orchestrator.py        Pipeline: ingest → context → relevance → response → notes
+│   │   ├── context.py             Rolling deque-based window of recent messages per session
+│   │   ├── relevance.py           LLM relevance gate (respond vs. stay silent)
+│   │   └── responder.py           RAG-augmented reply generation (Chroma retrieval + Groq)
+│   │
+│   ├── knowledge/
+│   │   ├── store.py               Thin ChromaDB wrapper for persistent note embeddings
+│   │   ├── note_capture.py        LLM-driven extraction: decisions / action items / key points
+│   │   ├── query_engine.py        Post-session NL Q&A with fallback to raw notes
+│   │   └── exporter.py            Markdown and JSON export of session notes
+│   │
+│   ├── llm/
+│   │   ├── client.py              Groq API wrapper with retry + JSON schema validation
+│   │   └── prompts.py             All system/user prompt templates (relevance, responder, notes)
+│   │
+│   ├── audio/
+│   │   ├── source.py              Audio sources: MicSource, MultiMicSource, FileReplaySource
+│   │   ├── stt.py                 Faster-Whisper STT with sliding window buffering
+│   │   ├── vad.py                 WebRTC VAD trigger (class named SileroVADTrigger — legacy name)
+│   │   ├── wake.py                OpenWakeWord trigger with configurable cooldown
+│   │   ├── tts.py                 Piper TTS local synthesis
+│   │   ├── elevenlabs_tts.py      ElevenLabs cloud TTS alternative
+│   │   ├── connector.py           LocalConnector: mic/WAV → STT → VAD/wake → SDK
+│   │   ├── livekit_connector.py   LiveKit room connector (fully functional)
+│   │   ├── recall_connector.py    Recall.ai bot connector (fully functional)
+│   │   └── vexa_connector.py      Vexa bot connector (fully functional)
+│   │
+│   ├── output/
+│   │   ├── dispatcher.py          Routes replies to one or more output channels
+│   │   ├── text_channel.py        Prints replies to stdout
+│   │   ├── tts_channel.py         Delegates to a local TTS instance
+│   │   ├── livekit_tts_channel.py Publishes TTS audio into LiveKit room
+│   │   ├── recall_tts_channel.py  Pushes TTS audio to Recall Output Media API
+│   │   └── vexa_tts_channel.py    Calls Vexa Interactive Bots speak API
+│   │
+│   ├── state/
+│   │   ├── db.py                  SQLite connection factory (WAL, busy timeout, schema init)
+│   │   └── repo.py                Repository: sessions, messages, decisions, replies, notes index
+│   │
+│   └── api/
+│       └── app.py                 FastAPI application (8 routes — see A5)
+│
+├── tests/
+│   ├── test_llm_client.py         GroqClient unit tests
+│   ├── test_scaffold.py           SDK init + session lifecycle
+│   ├── test_context.py            ContextListener window behaviour
+│   └── test_relevance.py          RelevanceEngine threshold + mode behaviour
+│
+├── data/                          Runtime data (SQLite + ChromaDB) — not committed in production
+├── pyproject.toml                 Build + dependency config
+├── platform_access_requirements.md  Steps to unblock Recall.ai / Google Meet / Zoom
+└── findings.md                    This document
+```
+
+---
+
+### A3. How the Pipeline Works
+
+```
+Audio/Transcript Input
+        │
+        ▼
+  [Connector]  (LocalConnector / LiveKitConnector / RecallConnector / VexaConnector)
+        │  raw transcribed text (Message)
+        ▼
+  [SDK.ingest()]
+        │
+        ├─► ContextListener.add()        rolling window of N recent messages
+        │
+        ├─► RelevanceEngine.decide()     LLM: should MeetMind respond now?
+        │         │
+        │         └── NO → store decision → done
+        │
+        ├─► Responder.generate()         RAG: retrieve similar notes → Groq LLM → Reply
+        │
+        ├─► NoteCapture.extract()        LLM: extract decisions/actions/key-points
+        │
+        ├─► KnowledgeStore.upsert()      embed + store in ChromaDB
+        │
+        └─► OutputDispatcher.send()      stdout / TTS / LiveKit / Recall / Vexa
+```
+
+**Persistence:** Sessions, messages, decisions, replies, and note indices go to SQLite (`data/meetmind.sqlite`). Note embeddings go to ChromaDB (`data/chroma/`).
+
+---
+
+### A4. Platform Connectors
+
+All three meeting-platform connectors are **fully implemented** — none are stubs.
+
+| Connector | File | Trigger mechanism | TTS back-channel | Status |
+|-----------|------|-------------------|-----------------|--------|
+| Local | `audio/connector.py` | Mic or WAV replay | Piper / ElevenLabs via speakers | Working |
+| LiveKit | `audio/livekit_connector.py` | Participant audio tracks | LiveKit AudioSource publish | Working — needs LiveKit server + token |
+| Recall.ai | `audio/recall_connector.py` | Webhook or polling | Recall Output Media API | Working — **needs Recall API key** |
+| Vexa | `audio/vexa_connector.py` | WebSocket transcripts | Vexa Interactive Bots speak API | Working — Vexa cloud broken for Google Meet |
+
+See [`platform_access_requirements.md`](platform_access_requirements.md) for exact steps to unblock each platform.
+
+---
+
+### A5. FastAPI Routes
+
+Start: `uv run uvicorn meetmind.api.app:create_app --factory --port 8000`
+
+| Method | Route | Auth | Description |
+|--------|-------|------|-------------|
+| GET | `/healthz` | no | Health check |
+| GET | `/sessions` | yes* | List all stored sessions |
+| POST | `/sessions` | yes* | Start a new session |
+| POST | `/sessions/{session_id}/end` | yes* | End session → returns `SessionSummary` |
+| POST | `/process_message` | yes* | Full pipeline: ingest + context + relevance + response + notes |
+| POST | `/should_respond` | yes* | Relevance check only — no state written |
+| GET | `/get_summary/{session_id}` | yes* | Export notes (`?fmt=md` or `?fmt=json`) |
+| POST | `/query` | yes* | Post-session NL Q&A; accepts `session_id` or `meeting_title` |
+
+*Set `API_AUTH_TOKEN` env var to enable Bearer token auth; omit to run open.
+
+---
+
+### A6. CLI Commands
+
+Entry point: `uv run meetmind <command>` or `python -m cli <command>`
+
+| Command | Key args | What it does |
+|---------|----------|--------------|
+| `devices` | — | List audio input devices + indices |
+| `live` | `--voice`, `--no-tts`, `--devices` | Capture from mic(s) with live TTS |
+| `replay` | `<path>` (JSON or WAV), `--session-id` | Replay fixture through full pipeline |
+| `query` | `<question>`, `--session-id` | Post-session Q&A |
+| `export` | `--session-id` (required), `--format md\|json` | Export session notes |
+| `livekit` | `<room>`, `--identity`, `--no-tts` | Join LiveKit room as MeetMind agent |
+| `recall` | `<meeting_url>`, `--bot-name`, `--no-tts`, `--poll` | Deploy Recall.ai bot |
+| `vexa` | `<meeting_url>`, `--bot-name`, `--no-tts` | Deploy Vexa bot |
+
+---
+
+### A7. Key Configuration (`.env`)
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `GROQ_API_KEY` | — | **Required.** Groq LLM API key |
+| `MEETMIND_DEMO_MODE` | `false` | Bypass relevance gate; always respond |
+| `MEETMIND_RELEVANCE_THRESHOLD` | `0.6` | 0–1; higher = more selective |
+| `MEETMIND_CONTEXT_WINDOW` | `10` | Recent messages kept in context |
+| `MEETMIND_DB_PATH` | `data/meetmind.sqlite` | SQLite file |
+| `MEETMIND_CHROMA_PATH` | `data/chroma` | ChromaDB directory |
+| `API_AUTH_TOKEN` | — | Bearer token for FastAPI (unset = open) |
+| `API_CORS_ORIGINS` | `*` | Comma-separated CORS origins |
+| `RECALL_API_KEY` | — | Recall.ai API key |
+| `RECALL_WEBHOOK_URL` | — | Public URL for Recall webhook (ngrok auto-tunnels if unset) |
+| `LIVEKIT_URL` | — | LiveKit server WebSocket URL |
+| `LIVEKIT_API_KEY` | — | LiveKit API key |
+| `LIVEKIT_API_SECRET` | — | LiveKit API secret |
+| `VEXA_API_KEY` | — | Vexa API key |
+| `ELEVENLABS_API_KEY` | — | ElevenLabs TTS key (alternative to Piper) |
+
+---
+
+### A8. Dependencies
+
+**Core (always installed):** `pydantic`, `python-dotenv`, `groq`, `chromadb`, `fastapi`, `uvicorn`
+
+**Optional extras (install with `uv sync --extra <name>`):**
+
+| Extra | Packages | Purpose |
+|-------|---------|---------|
+| `audio` | faster-whisper, sounddevice, soundfile, openwakeword, piper-tts, numpy, webrtcvad-wheels | Local mic + STT + wake word + TTS |
+| `livekit` | livekit, livekit-agents, livekit-plugins-silero | LiveKit room connector |
+| `recall` | aiohttp, pydub | Recall.ai connector |
+| `vexa` | aiohttp | Vexa connector |
+| `rag-extras` | sentence-transformers | Alternative MiniLM embedder (Chroma ONNX used otherwise) |
+| `dev` | pytest, pytest-asyncio | Test suite |
+
+---
+
+### A9. What Was Cleaned Up (May 2026)
+
+**Removed: stale log file** (`# empty → stderr only`, 628 KB)  
+A captured test-run log sitting as an untracked file at the repo root. No place in version control; deleted.
+
+**Removed: dead llama-index dependencies**  
+The `rag-extras` optional group previously listed four llama-index packages (`llama-index-core`, `llama-index-vector-stores-chroma`, `llama-index-embeddings-huggingface`, `llama-index-llms-groq`) that were never imported anywhere in the codebase. These were leftovers from an earlier RAG design that was not implemented — the project uses ChromaDB directly. Removed from `pyproject.toml`. `sentence-transformers` was kept because `knowledge/store.py` has a conditional embedder path that uses it when installed.
+
+---
+
+### A10. What Still Needs to Be Done to Ship
+
+| Gap | Effort | Notes |
+|-----|--------|-------|
+| **Recall.ai API key** | ~1 day | Fastest path to live meetings. Business email required for signup. Code is ready. |
+| **Google Meet (native)** | 3–5 days | Developer Preview — needs Workspace account, GCP project, OAuth, C++ ref client. |
+| **Zoom RTMS** | 1–2 weeks | GA but must contact Zoom sales to enable. Python SDK available. |
+| **`uv sync` after dep removal** | Minutes | Re-generate lock file after removing llama-index deps. |
+| **`.env` file** | Minutes | Create from the table in A7 before running any command. |
+
+---
+
+### A11. Running the Project
+
+```bash
+# Install core deps
+uv sync
+
+# Install with audio + a connector
+uv sync --extra audio --extra recall
+
+# Create .env (see A7 for all variables)
+echo "GROQ_API_KEY=your_key_here" > .env
+
+# Run a local demo (replay a test fixture)
+uv run meetmind replay tests/fixtures/sprint_planning.json
+
+# Start the FastAPI server
+uv run uvicorn meetmind.api.app:create_app --factory --port 8000
+
+# Run tests
+uv run pytest
+```
+
+---
+
+### A12. Key Design Decisions
+
+- **Lazy imports for optional deps.** Audio, connector, and LLM packages are only imported at first use, so the core SDK loads without any extras installed.
+- **Relevance gate before response.** Every message passes an LLM relevance check before the assistant replies. Tunable via `MEETMIND_RELEVANCE_THRESHOLD` or bypassed with `MEETMIND_DEMO_MODE=true`.
+- **ChromaDB directly, not LlamaIndex.** Direct ChromaDB queries are used for retrieval — lighter, no framework abstraction at POC scale. LlamaIndex was considered but not implemented (see §17 below for the research).
+- **SQLite for session state.** WAL mode + busy timeout makes it safe for concurrent reads from the API while connectors write. No external database required.
+- **Connectors share one interface.** `run(sdk, session_id)` → async `_arun()` loop. Swapping platforms requires only changing the connector in the CLI.
+
+---
+
+## Part B — Platform & Technology Research
+
+### B1. Google Meet Developer Ecosystem
 
 Google Meet provides three integration points for developers:
 

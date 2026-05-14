@@ -84,6 +84,7 @@ class Settings:
     elevenlabs_voice_id: str = ""         # empty → default voice
 
     # ----- Relevance Engine -----
+    demo_mode: bool = False
     relevance_threshold_reactive: float = 0.6
     relevance_threshold_passive: float = 0.8
     context_window: int = 30             # rolling deque size per session
@@ -116,6 +117,21 @@ class Settings:
     api_port: int = 8000
     api_cors_origins: str = "*"          # comma-separated list, "*" = allow all
     api_auth_token: str = ""             # if set, require Bearer header
+
+    # ----- LiveKit -----
+    livekit_url: str = ""                # ws://localhost:7880
+    livekit_api_key: str = ""
+    livekit_api_secret: str = ""
+
+    # ----- Recall.ai -----
+    recall_api_key: str = ""
+    recall_region: str = "us-east-1"     # us-east-1 | us-west-2 | eu-central-1 | ap-northeast-1
+    recall_webhook_url: str = ""         # public URL for webhooks (e.g. ngrok)
+    recall_webhook_port: int = 8765       # local port for webhook server
+
+    # ----- Vexa -----
+    vexa_api_key: str = ""
+    vexa_api_base: str = "http://localhost:8056"  # self-hosted or https://api.cloud.vexa.ai
 
     # ----- Logging -----
     log_level: str = "INFO"
@@ -171,6 +187,7 @@ class Settings:
             elevenlabs_api_key=_env_str("ELEVENLABS_API_KEY", ""),
             elevenlabs_voice_id=_env_str("ELEVENLABS_VOICE_ID", ""),
             # Relevance
+            demo_mode=_env_bool("DEMO_MODE", False),
             relevance_threshold_reactive=_env_float("RELEVANCE_THRESHOLD_REACTIVE", 0.6),
             relevance_threshold_passive=_env_float("RELEVANCE_THRESHOLD_PASSIVE", 0.8),
             context_window=_env_int("CONTEXT_WINDOW", 30),
@@ -201,6 +218,18 @@ class Settings:
             api_port=_env_int("API_PORT", 8000),
             api_cors_origins=_env_str("API_CORS_ORIGINS", "*"),
             api_auth_token=_env_str("API_AUTH_TOKEN", ""),
+            # LiveKit
+            livekit_url=_env_str("LIVEKIT_URL", ""),
+            livekit_api_key=_env_str("LIVEKIT_API_KEY", ""),
+            livekit_api_secret=_env_str("LIVEKIT_API_SECRET", ""),
+            # Recall.ai
+            recall_api_key=_env_str("RECALL_API_KEY", ""),
+            recall_region=_env_str("RECALL_REGION", "us-east-1"),
+            recall_webhook_url=_env_str("RECALL_WEBHOOK_URL", ""),
+            recall_webhook_port=_env_int("RECALL_WEBHOOK_PORT", 8765),
+            # Vexa
+            vexa_api_key=_env_str("VEXA_API_KEY", ""),
+            vexa_api_base=_env_str("VEXA_API_BASE", "http://localhost:8056"),
             # Logging
             log_level=_env_str("LOG_LEVEL", "INFO"),
             log_file=_env_str("LOG_FILE", ""),

@@ -17,14 +17,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Pulled in by M11 (LlamaIndex query engine) and any path that wants the
-# MiniLM sentence-transformers embedder instead of Chroma's default ONNX one.
+# Optional MiniLM embedder — Chroma's default ONNX embedder is used when this is absent.
 rag-extras = [
     "sentence-transformers>=2.7",
-    "llama-index-core>=0.11",
-    "llama-index-vector-stores-chroma>=0.2",
-    "llama-index-embeddings-huggingface>=0.3",
-    "llama-index-llms-groq>=0.2",
 ]
 audio = [
     "faster-whisper>=1.0",
@@ -34,6 +29,18 @@ audio = [
     "piper-tts>=1.2",
     "numpy>=1.26",
     "webrtcvad-wheels>=2.0",   # tiny C extension; energy-based VAD, no ML deps
+]
+livekit = [
+    "livekit>=0.17",
+    "livekit-agents>=1.0",
+    "livekit-plugins-silero>=1.0",
+]
+recall = [
+    "aiohttp>=3.9",
+    "pydub>=0.25",
+]
+vexa = [
+    "aiohttp>=3.9",
 ]
 dev = [
     "pytest>=8.0",
